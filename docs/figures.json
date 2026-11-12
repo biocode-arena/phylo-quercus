@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Encode states and count them",
+    "Initialize DNA rates",
+    "Set protein rates",
+    "Estimate pairwise distances",
+    "Build a neighbor-joining tree",
+    "Select and compress patterns",
+    "Evaluate tree likelihood",
+    "Optimize branch lengths",
+    "Fit gamma rate variation",
+    "Fit DNA exchangeabilities",
+    "Improve local branching",
+    "Prune and regraft subtrees",
+    "Perturb and retain the best"
+  ],
+  "tool": "Quercus",
+  "category": "phylo",
+  "ontology_task": "phylo",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 25,
+  "tool_method_count": 12,
+  "ontology_outside_count": 1,
+  "ontology_alt": "Quercus ranks 11 of 24 in phylo (Combined 75.3, SOTA baseline 82.4). It uses 12 ontology methods; 1 are outside the reference library (1 published in field)."
+}

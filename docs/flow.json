@@ -1,0 +1,975 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "Quercus",
+  "category": "phylo",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "src/model.h",
+      "src/quercus.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "tree",
+      "label": "Tree",
+      "format": "Newick with branch lengths"
+    }
+  ],
+  "stages": [
+    {
+      "id": "frequencies",
+      "title": "Encode states and count them",
+      "detail": "Detect DNA or protein; estimate state frequencies with a 0.0001 floor and uniform fallback below 100 counts.",
+      "methods": [
+        "substitution_model/state_frequencies/state_frequency_estimation"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "alignment"
+      ],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1036,
+            1036
+          ],
+          "snippet": "read_fasta(inpath, nm, sq);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1050,
+            1050
+          ],
+          "snippet": "bool isdna = (cnt_let == 0) || ((double)cnt_acgt / (double)cnt_let > 0.92);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1054,
+            1054
+          ],
+          "snippet": "for (int i = 0; i < 256; ++i) mapc[i] = (unsigned char)NS;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1067,
+            1067
+          ],
+          "snippet": "for (size_t k = 0; k < L; ++k) d[k] = mapc[(unsigned char)s[k]];"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1076,
+            1076
+          ],
+          "snippet": "for (size_t k = 0; k < (size_t)ntax * L; k += step) if (enc[k] < NS) cntv[enc[k]] += 1.0;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1078,
+            1078
+          ],
+          "snippet": "if (tot < 100) { for (int i = 0; i < NS; ++i) cntv[i] = 1.0; tot = NS; }"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1081,
+            1081
+          ],
+          "snippet": "if (p < 1e-4) p = 1e-4;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1085,
+            1085
+          ],
+          "snippet": "for (int i = 0; i < NS; ++i) PI[i] /= s;"
+        }
+      ]
+    },
+    {
+      "id": "dna_model",
+      "title": "Initialize DNA rates",
+      "detail": "Set all six exchangeabilities to 1; scale the mean rate to 1.",
+      "methods": [],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1088,
+            1088
+          ],
+          "snippet": "Rsym.assign((size_t)NS * NS, 1.0);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            135,
+            135
+          ],
+          "snippet": "Q[(size_t)i * NS + j] = Rsym[(size_t)i * NS + j] * PI[j];"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            140,
+            140
+          ],
+          "snippet": "for (size_t k = 0; k < Q.size(); ++k) Q[k] /= mu;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            150,
+            150
+          ],
+          "snippet": "jacobi_eigen(B, NS, EVALv, EVECv);"
+        }
+      ]
+    },
+    {
+      "id": "protein_model",
+      "title": "Set protein rates",
+      "detail": "Use the fixed empirical matrix; scale the mean rate to 1.",
+      "methods": [
+        "substitution_model/amino_acid_model/empirical_amino_acid_matrix"
+      ],
+      "condition": "If protein",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1089,
+            1092
+          ],
+          "snippet": "for (int i = 1; i < 20; ++i)"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1092,
+            1092
+          ],
+          "snippet": "double r = LG_R[t++]; Rsym[(size_t)i * 20 + j] = r; Rsym[(size_t)j * 20 + i] = r;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            140,
+            140
+          ],
+          "snippet": "for (size_t k = 0; k < Q.size(); ++k) Q[k] /= mu;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            150,
+            150
+          ],
+          "snippet": "jacobi_eigen(B, NS, EVALv, EVECv);"
+        }
+      ]
+    },
+    {
+      "id": "distances",
+      "title": "Estimate pairwise distances",
+      "detail": "Sample columns; apply Jukes-Cantor for DNA or -ln(1-p-0.2*p*p) for proteins; cap distances at 5.",
+      "methods": [
+        "distance_estimation/pairwise_distance/pairwise_sequence_distance"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1101,
+            1101
+          ],
+          "snippet": "long Lcap = (long)std::max(400.0, 2.2e11 / std::max(1.0, pairs));"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1107,
+            1107
+          ],
+          "snippet": "long c = (long)(k * stepd);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            468,
+            468
+          ],
+          "snippet": "int ok = (a < ns) & (b < ns);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            471,
+            471
+          ],
+          "snippet": "double p = (v < 5) ? 0.75 : 1.0 - (double)m / (double)v;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            475,
+            475
+          ],
+          "snippet": "d = (z <= 0.02) ? dmax : -0.75 * std::log(z);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            477,
+            477
+          ],
+          "snippet": "double z = 1.0 - p - 0.2 * p * p;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            478,
+            478
+          ],
+          "snippet": "d = (z <= 0.01) ? dmax : -std::log(z);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            480,
+            480
+          ],
+          "snippet": "if (d > dmax) d = dmax;"
+        }
+      ]
+    },
+    {
+      "id": "joining",
+      "title": "Build a neighbor-joining tree",
+      "detail": "Join pairs by row-sum-adjusted distance; reroot at a taxon centroid and save the starting tree.",
+      "methods": [
+        "starting_tree/distance_based/neighbor_joining"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            508,
+            508
+          ],
+          "snippet": "double q = (double)Da[b] - ua - r[b] * inv;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            532,
+            532
+          ],
+          "snippet": "double nd = 0.5 * ((double)Db[k] + (double)Da[k] - dab);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1118,
+            1118
+          ],
+          "snippet": "reroot_centroid();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1119,
+            1119
+          ],
+          "snippet": "write_newick(outpath);"
+        }
+      ]
+    },
+    {
+      "id": "patterns",
+      "title": "Select and compress patterns",
+      "detail": "Sample columns to a memory budget; merge identical columns with counts, then subsample excess patterns.",
+      "methods": [],
+      "condition": null,
+      "drops": "unsampled columns and patterns",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1126,
+            1126
+          ],
+          "snippet": "long npmax = (long)(memcap / ((double)vecbytes * (double)nvec));"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1128,
+            1128
+          ],
+          "snippet": "long ncols = std::min((long)L, npmax * 2);            // compression gives some slack"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1136,
+            1136
+          ],
+          "snippet": "long c = (long)(k * stepd);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1152,
+            1152
+          ],
+          "snippet": "if (memcmp(upat[pid].data(), colbuf.data(), (size_t)ntax) == 0) { found = pid; break; }"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1154,
+            1154
+          ],
+          "snippet": "if (found >= 0) wgt[found] += 1.0;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1164,
+            1164
+          ],
+          "snippet": "u2.push_back(upat[id]); w2.push_back(wgt[id]);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1166,
+            1166
+          ],
+          "snippet": "upat.swap(u2); wgt.swap(w2); nuse = (long)upat.size();"
+        }
+      ]
+    },
+    {
+      "id": "likelihood",
+      "title": "Evaluate tree likelihood",
+      "detail": "Use postorder pruning over weighted patterns and four equal-weight gamma categories, initially shape 1.",
+      "methods": [
+        "likelihood_evaluation/exact_evaluation/felsenstein_pruning"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1088,
+            1096
+          ],
+          "snippet": "Rsym.assign((size_t)NS * NS, 1.0);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1185,
+            1185
+          ],
+          "snippet": "compute_up_all();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            279,
+            279
+          ],
+          "snippet": "comb(UPC(v), UPS(v), arms, nchv[v]);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            308,
+            308
+          ],
+          "snippet": "double pc = 1.0 / nc;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            317,
+            317
+          ],
+          "snippet": "for (int i = 0; i < ns; ++i) t += PI[i] * x[(size_t)cc * ns + i];"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            321,
+            321
+          ],
+          "snippet": "tot += patw[p] * (std::log(s) + S[p]);"
+        }
+      ]
+    },
+    {
+      "id": "branches",
+      "title": "Optimize branch lengths",
+      "detail": "Use bounded Brent search on 0.000001–8, at most 18 iterations; retain the old length if worse.",
+      "methods": [
+        "parameter_optimisation/univariate_search/brent_search"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1207,
+            1209
+          ],
+          "snippet": "compute_up_all();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            405,
+            405
+          ],
+          "snippet": "double t = brent_min([](double x) { return -coef_logl(x < BLMIN ? BLMIN : x); },"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            406,
+            406
+          ],
+          "snippet": "BLMIN, BLMAX, 1e-3, 18, &fb);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            408,
+            408
+          ],
+          "snippet": "if (fb <= f0) { if (bestl) *bestl = -fb; return t; }"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            41,
+            41
+          ],
+          "snippet": "static const double BLMIN = 1e-6, BLMAX = 8.0;"
+        }
+      ]
+    },
+    {
+      "id": "gamma",
+      "title": "Fit gamma rate variation",
+      "detail": "Choose shape from 0.2, 0.35, 0.5, 0.7, 1, 1.5, 2.5; use four equal-weight conditional mean rates.",
+      "methods": [
+        "rate_heterogeneity/parametric_rate_distribution/discrete_gamma"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1215,
+            1215
+          ],
+          "snippet": "const double cand[] = {0.2, 0.35, 0.5, 0.7, 1.0, 1.5, 2.5};"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1217,
+            1217
+          ],
+          "snippet": "gshape = cand[i]; set_model(); prep_tip_a();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1220,
+            1220
+          ],
+          "snippet": "if (l > bestl) { bestl = l; besta = cand[i]; }"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1221,
+            1221
+          ],
+          "snippet": "if (elapsed() > deadline * 0.25) break;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            152,
+            152
+          ],
+          "snippet": "discrete_gamma(gshape, NCAT, catr);"
+        },
+        {
+          "file": "src/model.h",
+          "lines": [
+            67,
+            67
+          ],
+          "snippet": "r[k] = (cur - prev) * K;"
+        },
+        {
+          "file": "src/model.h",
+          "lines": [
+            72,
+            72
+          ],
+          "snippet": "for (int k = 0; k < K; ++k) r[k] *= K / sum;"
+        }
+      ]
+    },
+    {
+      "id": "dna_fit",
+      "title": "Fit DNA exchangeabilities",
+      "detail": "Fit five GTR rates in up to two passes using multipliers 0.3, 0.55, 1.8, 3.3; keep G-T at 1.",
+      "methods": [
+        "substitution_model/nucleotide_model/general_time_reversible"
+      ],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1228,
+            1233
+          ],
+          "snippet": "double cur = Rsym[(size_t)i * NS + j];"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1229,
+            1229
+          ],
+          "snippet": "int pi_[5] = {0, 0, 0, 1, 1}, pj_[5] = {1, 2, 3, 2, 3};"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1230,
+            1230
+          ],
+          "snippet": "for (int pass = 0; pass < 2; ++pass) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1235,
+            1235
+          ],
+          "snippet": "const double mult[] = {0.3, 0.55, 1.8, 3.3};"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1238,
+            1238
+          ],
+          "snippet": "if (v < 0.02) v = 0.02; if (v > 60) v = 60;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1242,
+            1242
+          ],
+          "snippet": "if (l > bl) { bl = l; bestv = v; }"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1244,
+            1244
+          ],
+          "snippet": "Rsym[(size_t)i * NS + j] = Rsym[(size_t)j * NS + i] = bestv;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1248,
+            1248
+          ],
+          "snippet": "if (elapsed() > deadline * 0.3) break;"
+        }
+      ]
+    },
+    {
+      "id": "nni",
+      "title": "Improve local branching",
+      "detail": "Try both NNI swaps, fitting the central edge; run up to 300 time-limited sweeps and undo score losses.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring",
+        "topology_search/local_rearrangement/nni_hill_climbing"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1259,
+            1259
+          ],
+          "snippet": "L0 = optimize_rounds(300, L0, deadline * 0.95, \"nni\");"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            672,
+            672
+          ],
+          "snippet": "for (int cfg = 1; cfg <= 2; ++cfg) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            679,
+            679
+          ],
+          "snippet": "double l; double t = opt_t(t0, &l);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            950,
+            950
+          ],
+          "snippet": "if (elapsed() > timecap) break;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            953,
+            956
+          ],
+          "snippet": "compute_up_all();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            959,
+            959
+          ],
+          "snippet": "if (after < L0 - 1e-4) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            960,
+            960
+          ],
+          "snippet": "snap_load(snap); build_order(); compute_up_all();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            963,
+            963
+          ],
+          "snippet": "bool stop = (nni_applied == 0) || (after - L0 < 0.02);"
+        }
+      ]
+    },
+    {
+      "id": "spr",
+      "title": "Prune and regraft subtrees",
+      "detail": "SPR radius 3 for >=3,000 taxa, else 5; halve target edges, fit pendant lengths, then refine with NNI.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring",
+        "topology_search/local_rearrangement/spr_hill_climbing"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1265,
+            1265
+          ],
+          "snippet": "int maxrad = (ntax >= 3000) ? 3 : 5;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1268,
+            1268
+          ],
+          "snippet": "if (elapsed() > deadline * 0.82) break;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1270,
+            1270
+          ],
+          "snippet": "L0 = spr_round(L0, maxrad, deadline * 0.86);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1271,
+            1271
+          ],
+          "snippet": "L0 = optimize_rounds(100, L0, deadline * 0.90, \"nni\");"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1274,
+            1274
+          ],
+          "snippet": "if (L0 - b < 0.05) break;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            833,
+            833
+          ],
+          "snippet": "nn[1] = na[a]; nn[1].len = 0.5 * ley;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            837,
+            837
+          ],
+          "snippet": "double sc; double pend = opt_t(blen[v], &sc);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            919,
+            919
+          ],
+          "snippet": "if (used[v] || used[z] || used[u] || (pz >= 0 && used[pz])) continue;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            939,
+            939
+          ],
+          "snippet": "if (after < L0 - 1e-4) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            940,
+            940
+          ],
+          "snippet": "snap_load(snap); build_order(); compute_up_all();"
+        }
+      ]
+    },
+    {
+      "id": "perturb",
+      "title": "Perturb and retain the best",
+      "detail": "Try 2–200 fixed-seed NNI swaps, then up to 60 NNI sweeps; keep improvements and write the best tree.",
+      "methods": [
+        "topology_search/stochastic_search/iterated_perturbation_search"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            970,
+            970
+          ],
+          "snippet": "static unsigned long long rngs = 88172645463325252ULL;"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1281,
+            1281
+          ],
+          "snippet": "int pert = (int)std::min(200.0, std::max(2.0, ntax / 50.0));"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1283,
+            1283
+          ],
+          "snippet": "double extra_cap = std::min(deadline * 0.90, elapsed() * 1.4 + 60.0);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1284,
+            1284
+          ],
+          "snippet": "while (elapsed() < extra_cap && fails < 6) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1286,
+            1286
+          ],
+          "snippet": "random_nni(pert);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1289,
+            1289
+          ],
+          "snippet": "cur = optimize_rounds(60, cur, deadline * 0.95, \"pert\");"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1290,
+            1290
+          ],
+          "snippet": "if (cur > bestL + 1e-6) {"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1297,
+            1297
+          ],
+          "snippet": "snap_load(best); build_order();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1301,
+            1301
+          ],
+          "snippet": "snap_load(best); build_order(); compute_up_all();"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            1306,
+            1306
+          ],
+          "snippet": "write_newick(outpath);"
+        },
+        {
+          "file": "src/quercus.cpp",
+          "lines": [
+            449,
+            449
+          ],
+          "snippet": "fwrite(out.data(), 1, out.size(), f);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "frequencies"
+    ],
+    [
+      "dna_model",
+      "protein_model"
+    ],
+    [
+      "distances"
+    ],
+    [
+      "joining"
+    ],
+    [
+      "patterns"
+    ],
+    [
+      "likelihood"
+    ],
+    [
+      "branches"
+    ],
+    [
+      "gamma"
+    ],
+    [
+      "dna_fit"
+    ],
+    [
+      "nni"
+    ],
+    [
+      "spr"
+    ],
+    [
+      "perturb"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 10,
+      "last_row": 10,
+      "label": "Up to 40 passes while time remains"
+    },
+    {
+      "first_row": 11,
+      "last_row": 11,
+      "label": "Until 6 consecutive failures or timeout"
+    }
+  ],
+  "bypass": []
+}
