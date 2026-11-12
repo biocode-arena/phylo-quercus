@@ -200,7 +200,7 @@
     {
       "id": "distances",
       "title": "Estimate pairwise distances",
-      "detail": "Sample columns; apply Jukes-Cantor for DNA or -ln(1-p-0.2*p*p) for proteins; cap distances at 5.",
+      "detail": "Sample columns; Jukes-Cantor for DNA or -ln(1-p-0.2*p*p) for protein mismatch fraction p; cap distances at 5.",
       "methods": [
         "distance_estimation/pairwise_distance/pairwise_sequence_distance"
       ],

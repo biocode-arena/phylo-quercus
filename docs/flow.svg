@@ -53,8 +53,8 @@
 <rect x="16" y="362" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
 <text x="28" y="381.96" font-size="11" fill="#56657a" font-weight="600">Distance estimation</text>
 <text x="28" y="404.04" font-size="14" fill="#202c3a" font-weight="600">Estimate pairwise distances</text>
-<text x="28" y="424.32" font-size="12" fill="#56657a">Sample columns; apply Jukes-Cantor for DNA or -ln(1-p-0.2*p*p) for</text>
-<text x="28" y="439.32" font-size="12" fill="#56657a">proteins; cap distances at 5.</text>
+<text x="28" y="424.32" font-size="12" fill="#56657a">Sample columns; Jukes-Cantor for DNA or -ln(1-p-0.2*p*p) for</text>
+<text x="28" y="439.32" font-size="12" fill="#56657a">protein mismatch fraction p; cap distances at 5.</text>
 </g>
 <g data-stage="joining">
 <rect x="16" y="475" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6"/>
